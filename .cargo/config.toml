@@ -1,0 +1,9 @@
+[registries.crates-io]
+protocol = "sparse"
+
+[build]
+# Windows 上 Tauri 需要的配置
+rustflags = ["-C", "target-feature=+crt-static"]
+
+[target.'cfg(windows)']
+linker = "rust-lld"

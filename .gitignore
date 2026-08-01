@@ -1,0 +1,47 @@
+# Rust
+/target
+**/*.rs.bk
+Cargo.lock.bak
+
+# Tauri
+/src-tauri/target
+/src-tauri/gen
+/src-tauri/msix
+/src-tauri/*.log
+
+# Node
+/node_modules
+/dist
+.DS_Store
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea
+*.swp
+*.swo
+*~
+
+# OS
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# 配置（包含 API key，勿提交）
+/config
+*.env
+*.env.*
+!/config/*.example.toml
+
+# 构建产物
+dist/
+build/
+out/
+
+# Rust analyzer
+/.vscode/.rust-analyzer

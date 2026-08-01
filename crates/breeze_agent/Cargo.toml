@@ -1,0 +1,28 @@
+[package]
+name = "breeze-agent"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+chrono.workspace = true
+parking_lot.workspace = true
+dashmap.workspace = true
+async-trait.workspace = true
+futures-util.workspace = true
+
+breeze-core = { path = "../breeze_core" }
+breeze-llm-router = { path = "../breeze_llm_router" }
+breeze-memory = { path = "../breeze_memory" }
+breeze-terminal = { path = "../breeze_terminal" }
+breeze-serial = { path = "../breeze_serial" }
+breeze-browser = { path = "../breeze_browser" }
+breeze-toolchain = { path = "../breeze_toolchain" }
+breeze-flash = { path = "../breeze_flash" }
