@@ -21,7 +21,6 @@ pub mod events;
 pub mod fs_util;
 pub mod project;
 
-pub use config::AppConfig;
 pub use events::{Event, EventBus};
 pub use project::Project;
 
@@ -59,11 +58,18 @@ pub struct BreezeCore {
 
 impl BreezeCore {
     pub fn new(app: AppHandle) -> Self {
+        let config = match AppConfig::load() {
+            Ok(c) => c,
+            Err(e) => {
+                tracing::warn!("加载配置失败，使用默认配置: {}", e);
+                AppConfig::default()
+            }
+        };
         Self {
             app,
             event_bus: Arc::new(EventBus::new()),
             current_project: Mutex::new(None),
-            config: Mutex::new(AppConfig::default()),
+            config: Mutex::new(config),
         }
     }
 
@@ -78,7 +84,21 @@ impl BreezeCore {
     pub fn open_project(&self, path: PathBuf) -> BreezeResult<Project> {
         let project = Project::open(path)?;
         *self.current_project.lock() = Some(project.clone());
+        // 记住最近项目，下次启动自动恢复
+        let mut config = self.config.lock();
+        if config.workspace.last_project.as_deref()
+            != Some(project.root.to_string_lossy().as_ref())
+        {
+            config.workspace.last_project = Some(project.root.to_string_lossy().to_string());
+            if let Err(e) = config.save() {
+                tracing::warn!("保存最近项目失败: {}", e);
+            }
+        }
         Ok(project)
+    }
+
+    pub fn close_project(&self) {
+        *self.current_project.lock() = None;
     }
 
     pub fn current_project(&self) -> Option<Project> {
@@ -89,20 +109,38 @@ impl BreezeCore {
         self.config.lock().clone()
     }
 
-    pub fn update_config(&self, new_config: AppConfig) {
+    /// 更新并持久化配置
+    pub fn update_config(&self, new_config: AppConfig) -> BreezeResult<()> {
+        new_config.save()?;
         *self.config.lock() = new_config;
+        Ok(())
     }
 }
 
 /// 轻量配置样例（供 MVP 使用）
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct AppConfig {
     pub theme: Theme,
     pub editor: EditorConfig,
     pub ai: AiConfig,
+    pub workspace: WorkspaceConfig,
+}
+
+/// 工作区状态（最近项目、默认目录等）
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct WorkspaceConfig {
+    /// 上次打开的项目根目录
+    pub last_project: Option<String>,
+    /// 打开文件夹对话框的默认起始目录
+    pub default_project_dir: Option<String>,
+    /// 文件树是否显示以 . 开头的隐藏文件
+    pub show_hidden_files: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Theme {
     Dark,
     Light,
@@ -116,6 +154,7 @@ impl Default for Theme {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct EditorConfig {
     pub font_family: String,
     pub font_size: u32,
@@ -136,6 +175,7 @@ impl Default for EditorConfig {
 
 /// AI 相关配置（模型 API key 等）
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 pub struct AiConfig {
     pub providers: Vec<ModelProvider>,
     pub default_provider: Option<String>,
@@ -143,6 +183,7 @@ pub struct AiConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ModelProvider {
     pub id: String,
     pub name: String,
@@ -153,6 +194,7 @@ pub struct ModelProvider {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkflowDef {
     pub id: String,
     pub name: String,
@@ -161,6 +203,7 @@ pub struct WorkflowDef {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct WorkflowStep {
     pub id: String,
     pub name: String,

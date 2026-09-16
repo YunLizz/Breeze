@@ -27,7 +27,7 @@
 
 ---
 
-## 1. M1 · IPC 联通 + 基础文件操作 (预计 2 周)
+## 1. M1 · IPC 联通 + 基础文件操作 ✅ (2026-09-16)
 
 ### 目标
 前后端真正打通，IDE 能打开/编辑/保存真实文件。
@@ -35,33 +35,44 @@
 ### 任务清单
 
 #### Rust 侧 (breeze_core + src-tauri)
-- [ ] **IPC 命令注册**（在 `src-tauri/src/lib.rs` 的 `invoke_handler` 中）：
-  - `file_list(dir, show_hidden) -> Vec<FileNode>`
-  - `file_read(path) -> String`
+- [x] **IPC 命令注册**（`src-tauri/src/commands/`，`fs.rs` / `project.rs` / `config.rs`）：
+  - `file_list(path, show_hidden) -> Vec<FileNode>`
+  - `file_read(path) -> String`（非 UTF-8 二进制文件返回可读错误）
   - `file_write(path, content) -> ()`
   - `file_create(path, is_dir) -> ()`
-  - `file_delete(path) -> ()`
-  - `file_rename(old, new) -> ()`
+  - `file_delete(path) -> ()`（目录递归删除）
+  - `file_rename(from, to) -> ()`
   - `project_open(path) -> Project`
   - `project_get() -> Option<Project>`
+  - `project_restore() -> Option<Project>`（启动时恢复上次项目，目录不存在返回 null）
+  - `project_close() -> ()`
   - `config_get() -> AppConfig`
   - `config_set(AppConfig) -> ()`
-- [ ] 事件：`file://changed`、`project://opened`
-- [ ] 所有 IPC 用 `#[serde(rename_all = "camelCase")]` 与前端 TS 类型对齐
-- [ ] 配置从 `AppConfig::load()/save()` 接入 confy 或直接 TOML
+- [x] 事件：`file://changed`（`src-tauri/src/watcher.rs`，700ms 聚合 + 忽略 target/node_modules/.git/dist）
+- [x] 事件：`project://opened`
+- [x] 所有 IPC 用 `#[serde(rename_all = "camelCase")]` 与前端 TS 类型对齐（含单元测试校验）
+- [x] 配置从 `AppConfig::load()/save()` 接入 TOML（`%APPDATA%\breeze\Breeze\config\config.toml`）
+- [x] 新增 `WorkspaceConfig`（lastProject / defaultProjectDir / showHiddenFiles）
+- [x] `src-tauri/capabilities/default.json`：授予 core/dialog/store/opener 权限（否则前端 dialog 调用会被 ACL 拦截）
+- [x] `breeze_core` 单元测试 7 项（文件读写/二进制拒绝/新建删除/重命名/目录列举/配置序列化）
 
 #### 前端侧
-- [ ] 封装 `services/fs.ts`：所有文件类 IPC 调用
-- [ ] 侧边栏文件树：真实读取目录、懒加载展开
-- [ ] 新建文件/目录/重命名/删除上下文菜单
-- [ ] 编辑器 Monaco model 真正显示真实文件内容
-- [ ] `dirty` 标记、Ctrl+S 保存、自动保存（失焦保存）
-- [ ] 拖拽文件到编辑器打开
-- [ ] 项目切换：打开文件夹对话框 (tauri-plugin-dialog)
+- [x] 封装 `services/fs.ts`：所有文件 / 项目 / 配置类 IPC 调用
+- [x] 侧边栏文件树：真实读取目录、懒加载展开、已加载目录缓存
+- [x] 新建文件/目录、重命名（内联输入框）、删除、刷新（右键菜单 + 头部按钮 + 更多菜单）
+- [x] 编辑器 Monaco 显示真实文件内容（按扩展名自动识别语言）
+- [x] `dirty` 标记、Ctrl+S 保存、自动保存（编辑器失焦）、状态栏未保存计数
+- [x] 拖拽文件到窗口 → 在编辑器中打开（`onDragDropEvent`）
+- [x] 项目切换：打开文件夹对话框（`tauri-plugin-dialog`）+ Ctrl+O
+- [x] 文件变更事件 → 防抖刷新文件树
+- [x] 设置面板真实读写 config.toml（字号/Tab/自动保存/默认目录/隐藏文件）
+- [x] 全局提示条（notice）用于错误/成功反馈
 
 #### 测试
-- [ ] 从 IDE 中打开 `c:\Code\LumenEngine`，能浏览文件树，双击 main.rs 能看到真实代码
-- [ ] 编辑保存后，磁盘文件真实变化
+- [x] 后端链路验证：启动即恢复上次项目 → 启动 watcher → 前端 `file_list` 返回真实目录
+- [x] 外部改动文件 → `file://changed` → 前端自动刷新（实测日志确认）
+- [x] `cargo test -p breeze-core` 全绿；`npm run build` 通过
+- [ ] **人工 GUI 验收（待做）**：双击文件树文件 → 编辑器显示真实代码；编辑后 Ctrl+S → 磁盘文件确实变化
 
 ---
 

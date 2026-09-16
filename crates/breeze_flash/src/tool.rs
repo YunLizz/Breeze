@@ -36,7 +36,7 @@ impl FlashTool {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum FlashChipFamily {
     // Espressif
     Esp32,

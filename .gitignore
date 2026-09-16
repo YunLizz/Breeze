@@ -38,6 +38,10 @@ Desktop.ini
 *.env.*
 !/config/*.example.toml
 
+# 包含明文凭据的交接文档（勿提交！）
+HANDOFF.md
+*.handoff.md
+
 # 构建产物
 dist/
 build/

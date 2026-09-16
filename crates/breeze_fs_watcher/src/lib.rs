@@ -9,7 +9,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex as StdMutex;
-use std::time::Duration;
 
 use notify::{RecommendedWatcher, RecursiveMode, Watcher};
 use serde::{Deserialize, Serialize};
@@ -32,7 +31,7 @@ impl FsWatcher {
     pub fn new() -> notify::Result<Self> {
         let (tx, rx) = std::sync::mpsc::channel::<FsEvent>();
         let tx2 = tx.clone();
-        let watcher: Option<RecommendedWatcher> = notify::recommended_watcher(move |res| {
+        let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             let ev = match res {
                 Ok(ev) => {
                     let kind_str = match ev.kind {

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAppStore } from "@/store/app";
 import type { FileNode } from "@/types";
+import { extOf } from "@/utils/path";
 import type { LucideIcon } from "lucide-react";
 import {
   ChevronRight,
@@ -12,9 +13,17 @@ import {
   FileJson,
   FileCog,
   Terminal,
+  FilePlus,
+  FolderPlus,
+  Pencil,
+  Trash2,
+  RefreshCw,
+  FolderOpen,
 } from "lucide-react";
 
-const LANG_ICONS: Record<string, LucideIcon> = {
+const INDENT = 12;
+
+const EXT_ICONS: Record<string, LucideIcon> = {
   rs: FileCode,
   ts: FileCode,
   tsx: FileCode,
@@ -22,8 +31,8 @@ const LANG_ICONS: Record<string, LucideIcon> = {
   jsx: FileCode,
   py: FileCode,
   c: FileCode,
-  cpp: FileCode,
   h: FileCode,
+  cpp: FileCode,
   hpp: FileCode,
   ino: Terminal,
   json: FileJson,
@@ -34,97 +43,250 @@ const LANG_ICONS: Record<string, LucideIcon> = {
   txt: FileText,
 };
 
-function extOf(name: string): string {
-  const idx = name.lastIndexOf(".");
-  if (idx === -1) return "";
-  return name.slice(idx + 1).toLowerCase();
+function FileIcon({ name }: { name: string }) {
+  const Icon = EXT_ICONS[extOf(name)] ?? FileText;
+  return <Icon size={14} className="tree-icon" />;
 }
 
-function FileIcon({ name }: { name: string }) {
-  const ext = extOf(name);
-  const Icon = LANG_ICONS[ext] ?? FileText;
-  return <Icon size={14} style={{ color: "var(--fg-2)" }} />;
+/** 内联输入行（新建 / 重命名）*/
+function EditRow({
+  depth,
+  initialValue,
+  isDir,
+  onCommit,
+  onCancel,
+}: {
+  depth: number;
+  initialValue: string;
+  isDir: boolean;
+  onCommit: (value: string) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState(initialValue);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const doneRef = useRef(false);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, []);
+
+  const finish = (commit: boolean) => {
+    if (doneRef.current) return;
+    doneRef.current = true;
+    if (commit) onCommit(value);
+    else onCancel();
+  };
+
+  return (
+    <div
+      className="node edit-row"
+      style={{ paddingLeft: 8 + depth * INDENT }}
+    >
+      <span style={{ width: 12 }} />
+      {isDir ? <Folder size={14} className="tree-icon" /> : <FileText size={14} className="tree-icon" />}
+      <input
+        ref={inputRef}
+        value={value}
+        placeholder={isDir ? "目录名" : "文件名"}
+        onChange={(e) => setValue(e.target.value)}
+        onBlur={() => finish(true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") finish(true);
+          else if (e.key === "Escape") finish(false);
+        }}
+        style={{ flex: 1, minWidth: 0, padding: "1px 4px", fontSize: 12 }}
+      />
+    </div>
+  );
+}
+
+interface MenuState {
+  x: number;
+  y: number;
+  node: FileNode | null;
+}
+
+function ContextMenu({
+  state,
+  onClose,
+}: {
+  state: MenuState;
+  onClose: () => void;
+}) {
+  const project = useAppStore((s) => s.project);
+  const startCreateEntry = useAppStore((s) => s.startCreateEntry);
+  const startRenameEntry = useAppStore((s) => s.startRenameEntry);
+  const deleteEntry = useAppStore((s) => s.deleteEntry);
+  const openFileByPath = useAppStore((s) => s.openFileByPath);
+  const refreshDir = useAppStore((s) => s.refreshDir);
+
+  useEffect(() => {
+    const onDown = () => onClose();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("mousedown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("mousedown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+
+  const { node } = state;
+  const targetDir = node ? (node.isDir ? node.path : null) : project?.root;
+  const isDir = !node || node.isDir;
+
+  const items: { label: string; icon: LucideIcon; action: () => void }[] = [];
+
+  if (isDir) {
+    items.push({
+      label: "新建文件",
+      icon: FilePlus,
+      action: () => void startCreateEntry(targetDir!, false),
+    });
+    items.push({
+      label: "新建文件夹",
+      icon: FolderPlus,
+      action: () => void startCreateEntry(targetDir!, true),
+    });
+  } else {
+    items.push({
+      label: "打开",
+      icon: FolderOpen,
+      action: () => void openFileByPath(node.path),
+    });
+  }
+
+  if (node) {
+    items.push({
+      label: "重命名",
+      icon: Pencil,
+      action: () => startRenameEntry(node),
+    });
+    items.push({
+      label: "删除",
+      icon: Trash2,
+      action: () => void deleteEntry(node),
+    });
+  } else {
+    items.push({
+      label: "刷新",
+      icon: RefreshCw,
+      action: () => void refreshDir(project?.root),
+    });
+  }
+
+  return (
+    <div
+      className="context-menu"
+      style={{ left: state.x, top: state.y }}
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      {items.map((it) => (
+        <button
+          key={it.label}
+          className={it.label === "删除" ? "danger" : ""}
+          onClick={() => {
+            onClose();
+            it.action();
+          }}
+        >
+          <it.icon size={13} />
+          {it.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 function TreeNode({
   node,
   depth,
-  onSelect,
+  onMenu,
 }: {
   node: FileNode;
   depth: number;
-  onSelect: (n: FileNode) => void;
+  onMenu: (e: React.MouseEvent, node: FileNode) => void;
 }) {
-  const [open, setOpen] = useState(depth === 0);
+  const expanded = useAppStore((s) => !!s.expandedDirs[node.path]);
+  const loaded = useAppStore((s) => !!s.loadedDirs[node.path]);
+  const expandedDirs = useAppStore((s) => s.expandedDirs);
+  const toggleDir = useAppStore((s) => s.toggleDir);
+  const openFileByPath = useAppStore((s) => s.openFileByPath);
   const activeEditorId = useAppStore((s) => s.activeEditorId);
+  const treeEdit = useAppStore((s) => s.treeEdit);
+  const commitTreeEdit = useAppStore((s) => s.commitTreeEdit);
+  const cancelTreeEdit = useAppStore((s) => s.cancelTreeEdit);
+  const paddingLeft = 8 + depth * INDENT;
 
-  if (node.is_dir) {
+  if (treeEdit?.mode === "rename" && treeEdit.targetPath === node.path) {
+    return (
+      <EditRow
+        depth={depth}
+        initialValue={treeEdit.initialValue}
+        isDir={node.isDir}
+        onCommit={(v) => void commitTreeEdit(v)}
+        onCancel={cancelTreeEdit}
+      />
+    );
+  }
+
+  if (node.isDir) {
+    const children = node.children ?? [];
     return (
       <div>
         <div
           className="node dir"
-          onClick={() => setOpen((o) => !o)}
-          style={{ paddingLeft: 8 + depth * 12 }}
+          style={{ paddingLeft }}
+          onClick={() => void toggleDir(node)}
+          onContextMenu={(e) => onMenu(e, node)}
         >
-          {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
-          {open ? (
-            <FolderOpenIcon size={14} style={{ color: "#d4a72c" }} />
+          {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+          {expanded ? (
+            <FolderOpenIcon size={14} className="tree-icon folder" />
           ) : (
-            <Folder size={14} style={{ color: "#d4a72c" }} />
+            <Folder size={14} className="tree-icon folder" />
           )}
           <span className="name">{node.name}</span>
         </div>
-        {open && node.children && (
+        {expanded && (
           <div>
-            {node.children.map((c, i) => (
-              <TreeNode
-                key={c.path + i}
-                node={c}
+            {treeEdit && treeEdit.parentDir === node.path && (
+              <EditRow
                 depth={depth + 1}
-                onSelect={onSelect}
+                initialValue={treeEdit.initialValue}
+                isDir={treeEdit.mode === "create-dir"}
+                onCommit={(v) => void commitTreeEdit(v)}
+                onCancel={cancelTreeEdit}
               />
+            )}
+            {!loaded && children.length === 0 && (
+              <div className="node muted" style={{ paddingLeft: paddingLeft + INDENT + 12 }}>
+                加载中…
+              </div>
+            )}
+            {children.map((c) => (
+              <TreeNode key={c.path} node={c} depth={depth + 1} onMenu={onMenu} />
             ))}
+            {expandedDirs[node.path] && loaded && children.length === 0 && (
+              <div className="node muted" style={{ paddingLeft: paddingLeft + INDENT + 12 }}>
+                （空目录）
+              </div>
+            )}
           </div>
         )}
       </div>
     );
   }
 
-  const LANG_MAP: Record<string, string> = {
-    rs: "rust",
-    ts: "typescript",
-    tsx: "typescript",
-    js: "javascript",
-    jsx: "javascript",
-    py: "python",
-    c: "c",
-    cpp: "cpp",
-    h: "cpp",
-    hpp: "cpp",
-    json: "json",
-    toml: "toml",
-    yaml: "yaml",
-    yml: "yaml",
-    md: "markdown",
-    html: "html",
-    css: "css",
-  };
-
-  const openFile = useAppStore((s) => s.openFile);
-
   return (
     <div
       className={`node file ${activeEditorId === node.path ? "active" : ""}`}
-      style={{ paddingLeft: 8 + depth * 12 }}
-      onClick={() => {
-        openFile(
-          node.path,
-          node.name,
-          LANG_MAP[extOf(node.name)] ?? "plaintext",
-          undefined
-        );
-        onSelect(node);
-      }}
+      style={{ paddingLeft }}
+      onClick={() => void openFileByPath(node.path)}
+      onContextMenu={(e) => onMenu(e, node)}
     >
       <span style={{ width: 12 }} />
       <FileIcon name={node.name} />
@@ -134,39 +296,53 @@ function TreeNode({
 }
 
 export default function FileTree() {
+  const project = useAppStore((s) => s.project);
   const tree = useAppStore((s) => s.fileTree);
-  const projectName = useAppStore((s) => s.projectName ?? "演示项目");
+  const treeEdit = useAppStore((s) => s.treeEdit);
+  const commitTreeEdit = useAppStore((s) => s.commitTreeEdit);
+  const cancelTreeEdit = useAppStore((s) => s.cancelTreeEdit);
+  const openProjectByDialog = useAppStore((s) => s.openProjectByDialog);
+  const [menu, setMenu] = useState<MenuState | null>(null);
 
-  const items = useMemo(() => tree, [tree]);
+  const onMenu = (e: React.MouseEvent, node: FileNode | null) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenu({ x: e.clientX, y: e.clientY, node });
+  };
+
+  if (!project) {
+    return (
+      <div className="tree-empty">
+        <p>尚未打开项目</p>
+        <button className="btn-primary" onClick={() => void openProjectByDialog()}>
+          <FolderOpen size={14} /> 打开文件夹
+        </button>
+        <small>打开一个目录作为项目，即可浏览并编辑磁盘上的真实文件</small>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: 4,
-          padding: "4px 12px",
-          fontWeight: 600,
-          fontSize: 11,
-          color: "var(--fg-1)",
-          textTransform: "uppercase",
-          letterSpacing: 0.3,
-        }}
-      >
-        <ChevronDown size={12} />
-        <span>{projectName}</span>
+    <div className="file-tree-root" onContextMenu={(e) => onMenu(e, null)}>
+      <div className="tree-project-label" title={project.root}>
+        {project.name}
       </div>
       <div className="file-tree">
-        {items.map((n, i) => (
-          <TreeNode
-            key={n.path + i}
-            node={n}
+        {treeEdit && treeEdit.parentDir === project.root && (
+          <EditRow
             depth={0}
-            onSelect={() => {}}
+            initialValue={treeEdit.initialValue}
+            isDir={treeEdit.mode === "create-dir"}
+            onCommit={(v) => void commitTreeEdit(v)}
+            onCancel={cancelTreeEdit}
           />
+        )}
+        {tree.map((n) => (
+          <TreeNode key={n.path} node={n} depth={0} onMenu={onMenu} />
         ))}
+        {tree.length === 0 && <div className="node muted">目录为空</div>}
       </div>
+      {menu && <ContextMenu state={menu} onClose={() => setMenu(null)} />}
     </div>
   );
 }

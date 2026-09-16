@@ -8,9 +8,6 @@
 //! 3. TaskTracker: 每个 SDLC 阶段下的子任务清单与完成度
 //! 4. Embedding 检索：预留接口，MVP 阶段用全文+标签搜索
 
-use std::sync::Arc;
-
-use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -49,7 +46,7 @@ pub struct MemorySystem {
 }
 
 impl MemorySystem {
-    pub async fn new(project_root: Option<&std::path::Path>) -> MemoryResult<Self> {
+    pub async fn new(_project_root: Option<&std::path::Path>) -> MemoryResult<Self> {
         let proj_dirs = directories::ProjectDirs::from("app", "breeze", "Breeze").unwrap();
         let db_dir = proj_dirs.data_local_dir().to_path_buf();
         std::fs::create_dir_all(&db_dir)?;

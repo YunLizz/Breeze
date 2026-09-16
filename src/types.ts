@@ -1,13 +1,116 @@
 // 全局业务类型定义（TS 侧）
 // 与 Rust breeze-core / breeze-memory / breeze-terminal 的类型保持对齐
+// 约定：所有 IPC 结构体统一 camelCase（Rust 侧使用 #[serde(rename_all = "camelCase")]）
 
 export interface FileNode {
   name: string;
   path: string;
-  is_dir: boolean;
+  isDir: boolean;
   size?: number;
   children?: FileNode[];
 }
+
+/** 项目类型（与 Rust breeze_core::ProjectKind 对齐） */
+export type ProjectKind =
+  | "Generic"
+  | "Rust"
+  | "Cpp"
+  | "Python"
+  | "TypeScript"
+  | "EmbeddedRust"
+  | "Espressif"
+  | "Rp2040"
+  | "Gd32"
+  | { Custom: string };
+
+export const PROJECT_KIND_LABELS: Record<string, string> = {
+  Generic: "通用项目",
+  Rust: "Rust 项目",
+  Cpp: "C/C++ 项目",
+  Python: "Python 项目",
+  TypeScript: "Web/TS 项目",
+  EmbeddedRust: "嵌入式 Rust",
+  Espressif: "ESP-IDF",
+  Rp2040: "RP2040",
+  Gd32: "GD32",
+};
+
+export function projectKindLabel(kind: ProjectKind | undefined): string {
+  if (!kind) return "未打开项目";
+  if (typeof kind === "string") return PROJECT_KIND_LABELS[kind] ?? kind;
+  return kind.Custom;
+}
+
+export interface Project {
+  name: string;
+  root: string;
+  metadata: {
+    kind: ProjectKind;
+    description?: string | null;
+    authors: string[];
+    tags: string[];
+  };
+}
+
+/** 应用配置（与 Rust breeze_core::AppConfig 一一对应） */
+export type ThemeName = "dark" | "light" | "system";
+
+export interface EditorSettings {
+  fontFamily: string;
+  fontSize: number;
+  tabSize: number;
+  autoSave: boolean;
+}
+
+export interface ModelProvider {
+  id: string;
+  name: string;
+  apiKey: string;
+  baseUrl: string;
+  models: string[];
+  capabilities: string[];
+}
+
+export interface WorkflowStep {
+  id: string;
+  name: string;
+  provider: string;
+  model: string;
+  inputTemplate: string;
+  nextOnSuccess?: string | null;
+  nextOnFailure?: string | null;
+}
+
+export interface WorkflowDef {
+  id: string;
+  name: string;
+  description: string;
+  steps: WorkflowStep[];
+}
+
+export interface WorkspaceSettings {
+  lastProject?: string | null;
+  defaultProjectDir?: string | null;
+  showHiddenFiles: boolean;
+}
+
+export interface AppConfig {
+  theme: ThemeName;
+  editor: EditorSettings;
+  ai: {
+    providers: ModelProvider[];
+    defaultProvider?: string | null;
+    workflows: WorkflowDef[];
+  };
+  workspace: WorkspaceSettings;
+}
+
+/** 文件树变更事件（后端 file://changed） */
+export interface FsChangePayload {
+  kind: "create" | "modify" | "remove" | "other";
+  dirs: string[];
+}
+
 
 export interface TerminalInfo {
   id: string;

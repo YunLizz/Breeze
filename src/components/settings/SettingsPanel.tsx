@@ -1,22 +1,59 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useAppStore } from "@/store/app";
+import type { AppConfig, ThemeName } from "@/types";
 import {
   Palette,
   Type,
   Moon,
   Sun,
   Monitor,
-  MonitorUp,
-  KeyRound,
   FolderOpen,
   Save,
+  KeyRound,
+  Eye,
+  RotateCcw,
 } from "lucide-react";
 
+const DEFAULTS: AppConfig = {
+  theme: "dark",
+  editor: {
+    fontFamily: "JetBrains Mono, Consolas, monospace",
+    fontSize: 14,
+    tabSize: 4,
+    autoSave: true,
+  },
+  ai: { providers: [], defaultProvider: null, workflows: [] },
+  workspace: { lastProject: null, defaultProjectDir: null, showHiddenFiles: false },
+};
+
 export default function SettingsPanel() {
-  const [theme, setTheme] = useState<"dark" | "light" | "system">("dark");
-  const [fontSize, setFontSize] = useState(14);
-  const [tabSize, setTabSize] = useState(4);
-  const [autoSave, setAutoSave] = useState(true);
-  const [defaultFolder, setDefaultFolder] = useState("c:\\Code");
+  const config = useAppStore((s) => s.config);
+  const saveConfig = useAppStore((s) => s.saveConfig);
+  const refreshDir = useAppStore((s) => s.refreshDir);
+  const notify = useAppStore((s) => s.notify);
+
+  const [draft, setDraft] = useState<AppConfig>(config ?? DEFAULTS);
+  const [dirty, setDirty] = useState(false);
+
+  // 后端配置加载完成后同步到本地草稿
+  useEffect(() => {
+    if (config) {
+      setDraft(config);
+      setDirty(false);
+    }
+  }, [config]);
+
+  const patch = (fn: (c: AppConfig) => AppConfig) => {
+    setDraft((d) => fn(d));
+    setDirty(true);
+  };
+
+  const onSave = async () => {
+    await saveConfig(draft);
+    setDirty(false);
+    notify("设置已写入 config.toml");
+    void refreshDir();
+  };
 
   return (
     <div
@@ -28,52 +65,26 @@ export default function SettingsPanel() {
         overflowY: "auto",
       }}
     >
-      <div
-        style={{
-          padding: 10,
-          background: "var(--bg-2)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontWeight: 600,
-            fontSize: 13,
-            marginBottom: 8,
-          }}
-        >
+      <div className="settings-card">
+        <div className="settings-card-title">
           <Palette size={14} style={{ color: "var(--accent)" }} /> 外观
         </div>
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 8,
-          }}
-        >
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           <div>
-            <div
-              style={{
-                fontSize: 11,
-                color: "var(--fg-2)",
-                marginBottom: 4,
-              }}
-            >
+            <div style={{ fontSize: 11, color: "var(--fg-2)", marginBottom: 4 }}>
               主题
             </div>
             <div style={{ display: "flex", gap: 4 }}>
-              {([
-                ["dark", "深色", Moon],
-                ["light", "浅色", Sun],
-                ["system", "跟随系统", Monitor],
-              ] as const).map(([k, label, Icon]) => (
+              {(
+                [
+                  ["dark", "深色", Moon],
+                  ["light", "浅色", Sun],
+                  ["system", "跟随系统", Monitor],
+                ] as const
+              ).map(([k, label, Icon]) => (
                 <button
                   key={k}
-                  onClick={() => setTheme(k)}
+                  onClick={() => patch((c) => ({ ...c, theme: k as ThemeName }))}
                   style={{
                     flex: 1,
                     padding: "6px 8px",
@@ -84,13 +95,13 @@ export default function SettingsPanel() {
                     gap: 4,
                     borderRadius: 4,
                     background:
-                      theme === k
+                      draft.theme === k
                         ? "color-mix(in srgb, var(--accent) 25%, transparent)"
                         : "var(--bg-3)",
-                    color: theme === k ? "var(--accent)" : "var(--fg-1)",
+                    color: draft.theme === k ? "var(--accent)" : "var(--fg-1)",
                     border:
                       "1px solid " +
-                      (theme === k
+                      (draft.theme === k
                         ? "color-mix(in srgb, var(--accent) 60%, transparent)"
                         : "var(--border)"),
                   }}
@@ -102,137 +113,109 @@ export default function SettingsPanel() {
             </div>
           </div>
 
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              gap: 8,
-            }}
-          >
-            <label
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 3,
-                fontSize: 11,
-                color: "var(--fg-2)",
-              }}
-            >
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+            <label className="settings-label">
               <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                 <Type size={11} /> 编辑器字号
               </div>
               <input
                 type="number"
-                value={fontSize}
-                onChange={(e) => setFontSize(Number(e.target.value))}
+                min={10}
+                max={32}
+                value={draft.editor.fontSize}
+                onChange={(e) =>
+                  patch((c) => ({
+                    ...c,
+                    editor: { ...c.editor, fontSize: Number(e.target.value) || 14 },
+                  }))
+                }
                 style={{ fontSize: 12 }}
               />
             </label>
-            <label
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 3,
-                fontSize: 11,
-                color: "var(--fg-2)",
-              }}
-            >
+            <label className="settings-label">
               Tab 大小
               <input
                 type="number"
-                value={tabSize}
-                onChange={(e) => setTabSize(Number(e.target.value))}
+                min={1}
+                max={8}
+                value={draft.editor.tabSize}
+                onChange={(e) =>
+                  patch((c) => ({
+                    ...c,
+                    editor: { ...c.editor, tabSize: Number(e.target.value) || 4 },
+                  }))
+                }
                 style={{ fontSize: 12 }}
               />
             </label>
           </div>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: 6,
-              fontSize: 12,
-              color: "var(--fg-1)",
-              cursor: "pointer",
-            }}
-          >
+
+          <label className="settings-check">
             <input
               type="checkbox"
-              checked={autoSave}
-              onChange={(e) => setAutoSave(e.target.checked)}
-              style={{ width: 14, height: 14 }}
+              checked={draft.editor.autoSave}
+              onChange={(e) =>
+                patch((c) => ({
+                  ...c,
+                  editor: { ...c.editor, autoSave: e.target.checked },
+                }))
+              }
             />
-            自动保存 (离开焦点时)
+            自动保存（编辑器失焦时写入磁盘）
           </label>
         </div>
       </div>
 
-      <div
-        style={{
-          padding: 10,
-          background: "var(--bg-2)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontWeight: 600,
-            fontSize: 13,
-            marginBottom: 8,
-          }}
-        >
-          <FolderOpen size={14} style={{ color: "var(--accent-2)" }} /> 工作目录
+      <div className="settings-card">
+        <div className="settings-card-title">
+          <FolderOpen size={14} style={{ color: "var(--accent-2)" }} /> 工作区
         </div>
-        <label
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            gap: 3,
-            fontSize: 11,
-            color: "var(--fg-2)",
-          }}
-        >
-          默认项目目录
-          <input
-            value={defaultFolder}
-            onChange={(e) => setDefaultFolder(e.target.value)}
-            style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace" }}
-          />
-        </label>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          <label className="settings-label">
+            默认项目目录（打开文件夹对话框的起始位置）
+            <input
+              value={draft.workspace.defaultProjectDir ?? ""}
+              placeholder="例如 d:\\Code"
+              onChange={(e) =>
+                patch((c) => ({
+                  ...c,
+                  workspace: {
+                    ...c.workspace,
+                    defaultProjectDir: e.target.value || null,
+                  },
+                }))
+              }
+              style={{ fontSize: 12, fontFamily: "JetBrains Mono, monospace" }}
+            />
+          </label>
+          <label className="settings-check">
+            <input
+              type="checkbox"
+              checked={draft.workspace.showHiddenFiles}
+              onChange={(e) =>
+                patch((c) => ({
+                  ...c,
+                  workspace: { ...c.workspace, showHiddenFiles: e.target.checked },
+                }))
+              }
+            />
+            <Eye size={12} /> 文件树显示隐藏文件（以 . 开头）
+          </label>
+          {draft.workspace.lastProject && (
+            <div style={{ fontSize: 11, color: "var(--fg-2)" }}>
+              上次打开的项目：
+              <code style={{ marginLeft: 4 }}>{draft.workspace.lastProject}</code>
+            </div>
+          )}
+        </div>
       </div>
 
-      <div
-        style={{
-          padding: 10,
-          background: "var(--bg-2)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontWeight: 600,
-            fontSize: 13,
-            marginBottom: 8,
-          }}
-        >
+      <div className="settings-card">
+        <div className="settings-card-title">
           <KeyRound size={14} style={{ color: "var(--warning)" }} /> AI 模型配置
         </div>
-        <div
-          style={{
-            fontSize: 11,
-            color: "var(--fg-2)",
-            lineHeight: 1.6,
-          }}
-        >
-          模型/API Key/工作流配置已移动到右侧 AI 面板的
+        <div style={{ fontSize: 11, color: "var(--fg-2)", lineHeight: 1.6 }}>
+          模型 / API Key / 工作流配置在右侧 AI 面板的
           <span
             style={{
               margin: "0 4px",
@@ -244,67 +227,22 @@ export default function SettingsPanel() {
           >
             ⚙ 设置
           </span>
-          选项卡（齿轮图标）。
+          选项卡中维护（M4 接入）。
         </div>
       </div>
 
-      <div
-        style={{
-          padding: 10,
-          background: "var(--bg-2)",
-          border: "1px solid var(--border)",
-          borderRadius: 6,
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontWeight: 600,
-            fontSize: 13,
-            marginBottom: 8,
-          }}
-        >
-          <MonitorUp size={14} /> 性能
-        </div>
-        <label
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            fontSize: 12,
-            color: "var(--fg-1)",
-            cursor: "pointer",
-          }}
-        >
-          <input type="checkbox" defaultChecked style={{ width: 14, height: 14 }} />
-          硬件加速（WebView 渲染）
-        </label>
-      </div>
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          paddingTop: 4,
-        }}
-      >
+      <div style={{ display: "flex", justifyContent: "space-between", paddingTop: 4 }}>
         <button
-          onClick={() => alert("演示：保存到 breeze_core config")}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 6,
-            padding: "6px 14px",
-            borderRadius: 6,
-            background: "var(--accent)",
-            color: "#0d1117",
-            fontSize: 12,
-            fontWeight: 600,
+          className="btn-ghost"
+          onClick={() => {
+            setDraft(config ?? DEFAULTS);
+            setDirty(false);
           }}
         >
-          <Save size={14} /> 应用设置
+          <RotateCcw size={14} /> 还原
+        </button>
+        <button className="btn-primary" onClick={() => void onSave()} disabled={!dirty}>
+          <Save size={14} /> {dirty ? "应用设置" : "已保存"}
         </button>
       </div>
     </div>

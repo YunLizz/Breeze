@@ -46,11 +46,11 @@ impl SerialManager {
             Ok(ports) => ports
                 .into_iter()
                 .map(|p| {
-                    let (manu, product, sn, vid, pid) = match p.port_type {
+                    let (manu, product, sn, vid, pid) = match &p.port_type {
                         serialport::SerialPortType::UsbPort(info) => (
-                            info.manufacturer,
-                            info.product,
-                            info.serial_number,
+                            info.manufacturer.clone(),
+                            info.product.clone(),
+                            info.serial_number.clone(),
                             Some(info.vid),
                             Some(info.pid),
                         ),

@@ -49,7 +49,7 @@ pub struct AgentRun {
     pub steps: Vec<AgentStep>,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct Agent {
     pub id: AgentId,
     pub name: String,
@@ -57,6 +57,19 @@ pub struct Agent {
     pub system_prompt: String,
     pub available_tools: Vec<String>,
     pub status: parking_lot::Mutex<AgentStatus>,
+}
+
+impl Clone for Agent {
+    fn clone(&self) -> Self {
+        Self {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            description: self.description.clone(),
+            system_prompt: self.system_prompt.clone(),
+            available_tools: self.available_tools.clone(),
+            status: parking_lot::Mutex::new(*self.status.lock()),
+        }
+    }
 }
 
 impl Agent {

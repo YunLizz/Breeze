@@ -1,10 +1,18 @@
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+
 use serde::{Deserialize, Serialize};
-use tauri::{Emitter, Manager, State};
+use tauri::Manager;
 use tauri_plugin_store::StoreExt;
+
+mod commands;
+mod watcher;
 
 /// 应用全局状态
 pub struct AppState {
     pub core: breeze_core::BreezeCore,
+    /// 当前项目文件监听线程的停止标志
+    pub watcher_stop: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 /// 初始化 tracing 日志
@@ -39,6 +47,7 @@ async fn get_app_info() -> Result<AppInfo, String> {
 }
 
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppInfo {
     pub name: String,
     pub version: String,
@@ -58,16 +67,19 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .setup(|app| {
-            // 初始化 store（持久化配置）
+            // 初始化 store（持久化前端偏好）
             let store = app.store("config.json").map_err(|e| {
                 tracing::error!("创建 store 失败: {}", e);
                 e
             })?;
             store.save().ok();
 
-            // 初始化 BreezeCore
+            // 初始化 BreezeCore（内部会加载用户配置 config.toml）
             let core = breeze_core::BreezeCore::new(app.handle().clone());
-            app.manage(AppState { core });
+            app.manage(AppState {
+                core,
+                watcher_stop: Mutex::new(None),
+            });
 
             tracing::info!("清风 IDE 初始化完成，版本 v{}", env!("CARGO_PKG_VERSION"));
             Ok(())
@@ -76,8 +88,19 @@ pub fn run() {
             greet,
             ping,
             get_app_info,
-            // --- breeze_core IPC ---
-            // TODO: file_read, file_write, file_list, dir_create, ...
+            // --- breeze_core / 文件与项目 ---
+            commands::fs::file_list,
+            commands::fs::file_read,
+            commands::fs::file_write,
+            commands::fs::file_create,
+            commands::fs::file_delete,
+            commands::fs::file_rename,
+            commands::project::project_open,
+            commands::project::project_get,
+            commands::project::project_restore,
+            commands::project::project_close,
+            commands::config::config_get,
+            commands::config::config_set,
             // --- breeze_terminal IPC ---
             // TODO: terminal_create, terminal_write, terminal_resize, terminal_close
             // --- breeze_llm_router IPC ---

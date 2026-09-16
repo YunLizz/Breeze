@@ -73,7 +73,7 @@ impl LLMRouter {
     pub fn register_provider(&self, id: impl Into<String>, provider: Arc<dyn LLMProvider + Send + Sync>) {
         let id = id.into();
         if self.default_provider.lock().is_none() {
-            *self.default_provider = Some(id.clone());
+            *self.default_provider.lock() = Some(id.clone());
         }
         self.providers.insert(id, provider);
     }
@@ -91,7 +91,7 @@ impl LLMRouter {
     }
 
     pub fn list_providers(&self) -> Vec<String> {
-        self.providers.iter().map(|p().id()).collect()
+        self.providers.iter().map(|p| p.value().id().to_string()).collect()
     }
 
     pub fn get_provider(&self, id: &str) -> RouterResult<Arc<dyn LLMProvider + Send + Sync>> {

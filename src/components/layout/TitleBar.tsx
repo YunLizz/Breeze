@@ -2,15 +2,15 @@ import { useAppStore } from "@/store/app";
 
 export default function TitleBar() {
   const appInfo = useAppStore((s) => s.appInfo);
-  const projectName = useAppStore((s) => s.projectName);
-  const activeEditor = useAppStore(
-    (s) => s.editorTabs.find((t) => t.id === s.activeEditorId)?.name
+  const project = useAppStore((s) => s.project);
+  const activeEditor = useAppStore((s) =>
+    s.editorTabs.find((t) => t.id === s.activeEditorId)
   );
 
   const title = [
     appInfo?.name ?? "清风 IDE",
-    projectName,
-    activeEditor,
+    project?.name,
+    activeEditor ? `${activeEditor.dirty ? "● " : ""}${activeEditor.name}` : null,
   ]
     .filter(Boolean)
     .join(" — ");

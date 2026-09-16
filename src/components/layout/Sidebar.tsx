@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { useAppStore } from "@/store/app";
 import FileTree from "@/components/explorer/FileTree";
 import SdlcOverview from "@/components/sdlc/SdlcOverview";
@@ -7,12 +8,30 @@ import {
   ChevronDown,
   Ellipsis,
   FilePlus,
+  FolderOpen,
   FolderPlus,
+  FoldVertical,
   RefreshCw,
 } from "lucide-react";
 
+const ICON_BTN: React.CSSProperties = {
+  width: 22,
+  height: 22,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  borderRadius: 3,
+  color: "var(--fg-2)",
+};
+
 export default function Sidebar() {
   const active = useAppStore((s) => s.activeActivity);
+  const project = useAppStore((s) => s.project);
+  const startCreateEntry = useAppStore((s) => s.startCreateEntry);
+  const refreshDir = useAppStore((s) => s.refreshDir);
+  const collapseAll = useAppStore((s) => s.collapseAll);
+  const openProjectByDialog = useAppStore((s) => s.openProjectByDialog);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   const titles: Record<string, string> = {
     files: "资源管理器",
@@ -23,6 +42,8 @@ export default function Sidebar() {
     settings: "设置",
   };
 
+  const root = project?.root;
+
   return (
     <div className="sidebar">
       <div className="sidebar-header">
@@ -31,63 +52,58 @@ export default function Sidebar() {
           <span>{titles[active] ?? "资源管理器"}</span>
         </div>
         {active === "files" && (
-          <div style={{ display: "flex", gap: 2 }}>
+          <div style={{ display: "flex", gap: 2, position: "relative" }}>
             <button
               title="新建文件"
-              style={{
-                width: 22,
-                height: 22,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 3,
-                color: "var(--fg-2)",
-              }}
+              style={ICON_BTN}
+              disabled={!root}
+              onClick={() => root && void startCreateEntry(root, false)}
             >
               <FilePlus size={14} />
             </button>
             <button
-              title="新建目录"
-              style={{
-                width: 22,
-                height: 22,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 3,
-                color: "var(--fg-2)",
-              }}
+              title="新建文件夹"
+              style={ICON_BTN}
+              disabled={!root}
+              onClick={() => root && void startCreateEntry(root, true)}
             >
               <FolderPlus size={14} />
             </button>
             <button
               title="刷新"
-              style={{
-                width: 22,
-                height: 22,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 3,
-                color: "var(--fg-2)",
-              }}
+              style={ICON_BTN}
+              disabled={!root}
+              onClick={() => void refreshDir()}
             >
               <RefreshCw size={14} />
             </button>
             <button
               title="更多"
-              style={{
-                width: 22,
-                height: 22,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                borderRadius: 3,
-                color: "var(--fg-2)",
-              }}
+              style={ICON_BTN}
+              onClick={() => setMoreOpen((v) => !v)}
             >
               <Ellipsis size={14} />
             </button>
+            {moreOpen && (
+              <div className="dropdown" onMouseLeave={() => setMoreOpen(false)}>
+                <button
+                  onClick={() => {
+                    setMoreOpen(false);
+                    void openProjectByDialog();
+                  }}
+                >
+                  <FolderOpen size={13} /> 打开文件夹…
+                </button>
+                <button
+                  onClick={() => {
+                    setMoreOpen(false);
+                    collapseAll();
+                  }}
+                >
+                  <FoldVertical size={13} /> 折叠全部目录
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>

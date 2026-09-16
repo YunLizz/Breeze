@@ -288,6 +288,225 @@ select:focus {
   white-space: nowrap;
 }
 
+/* ===== 文件树（M1：真实目录 + 懒加载 + 内联编辑） ===== */
+.file-tree-root {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tree-project-label {
+  padding: 4px 12px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--fg-2);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-tree .node.active {
+  background: var(--bg-3);
+  color: var(--fg-0);
+}
+
+.file-tree .node.muted {
+  color: var(--fg-2);
+  font-size: 11px;
+  cursor: default;
+}
+
+.file-tree .node.muted:hover {
+  background: transparent;
+  color: var(--fg-2);
+}
+
+.file-tree .node .tree-icon {
+  color: var(--fg-2);
+  flex-shrink: 0;
+}
+
+.file-tree .node .tree-icon.folder {
+  color: #d4a72c;
+}
+
+.file-tree .node.edit-row {
+  background: var(--bg-2);
+}
+
+.file-tree .node.edit-row input {
+  padding: 1px 4px;
+  font-size: 12px;
+  background: var(--bg-0);
+  border-color: var(--accent);
+}
+
+.tree-empty {
+  padding: 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--fg-2);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.tree-empty p {
+  margin: 0;
+  color: var(--fg-1);
+}
+
+/* ===== 通用按钮 ===== */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #0d1117;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.btn-primary:hover {
+  filter: brightness(1.08);
+}
+
+.btn-primary:disabled {
+  background: var(--bg-3);
+  color: var(--fg-2);
+  cursor: not-allowed;
+  filter: none;
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--fg-1);
+  font-size: 12px;
+}
+
+.btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--fg-0);
+}
+
+/* ===== 右键菜单 / 下拉菜单 ===== */
+.context-menu,
+.dropdown {
+  position: fixed;
+  z-index: 1000;
+  min-width: 168px;
+  padding: 4px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+}
+
+.dropdown {
+  position: absolute;
+  right: 0;
+  top: 24px;
+}
+
+.context-menu button,
+.dropdown button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  color: var(--fg-1);
+  border-radius: 4px;
+  text-align: left;
+}
+
+.context-menu button:hover,
+.dropdown button:hover {
+  background: var(--bg-3);
+  color: var(--fg-0);
+}
+
+.context-menu button.danger:hover {
+  background: color-mix(in srgb, var(--danger) 25%, transparent);
+  color: var(--danger);
+}
+
+/* ===== 提示条 ===== */
+.notice {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 40px;
+  z-index: 2000;
+  max-width: 60vw;
+  padding: 8px 14px;
+  border-radius: 6px;
+  font-size: 12px;
+  cursor: pointer;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  color: var(--fg-0);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.notice.error {
+  border-color: color-mix(in srgb, var(--danger) 60%, transparent);
+  color: #ffd7d7;
+  background: color-mix(in srgb, var(--danger) 20%, var(--bg-2));
+}
+
+/* ===== 设置面板 ===== */
+.settings-card {
+  padding: 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.settings-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.settings-label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--fg-2);
+}
+
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--fg-1);
+  cursor: pointer;
+}
+
+.settings-check input[type="checkbox"] {
+  width: 14px;
+  height: 14px;
+}
+
 /* ===== 中央区域 ===== */
 .center-area {
   display: grid;

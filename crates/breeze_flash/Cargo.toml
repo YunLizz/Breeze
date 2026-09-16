@@ -14,6 +14,7 @@ tracing.workspace = true
 uuid.workspace = true
 chrono.workspace = true
 parking_lot.workspace = true
+dashmap.workspace = true
 
 breeze-core = { path = "../breeze_core" }
 breeze-terminal = { path = "../breeze_terminal" }

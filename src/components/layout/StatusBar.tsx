@@ -1,4 +1,5 @@
 import { useAppStore } from "@/store/app";
+import { projectKindLabel } from "@/types";
 import {
   Cpu,
   GitBranch,
@@ -9,8 +10,15 @@ import {
 
 export default function StatusBar() {
   const appInfo = useAppStore((s) => s.appInfo);
-  const projectName = useAppStore((s) => s.projectName ?? "未打开项目");
+  const project = useAppStore((s) => s.project);
+  const activeEditor = useAppStore((s) =>
+    s.editorTabs.find((t) => t.id === s.activeEditorId)
+  );
   const sdlc = useAppStore((s) => s.sdlc);
+  const dirtyCount = useAppStore(
+    (s) => s.editorTabs.filter((t) => t.dirty).length
+  );
+  const projectName = project?.name ?? "未打开项目";
   const phaseLabel =
     sdlc?.current_phase === "Requirement"
       ? "需求分析"
@@ -33,9 +41,11 @@ export default function StatusBar() {
           <GitBranch size={12} />
           <span>main</span>
         </div>
-        <div className="item">
+        <div className="item" title="未保存的文件数">
           <CircleDot size={12} />
-          <span>0 错误 · 0 警告</span>
+          <span>
+            {dirtyCount > 0 ? `${dirtyCount} 个文件未保存` : "已全部保存"}
+          </span>
         </div>
         <div className="item">
           <Activity size={12} />
@@ -43,9 +53,17 @@ export default function StatusBar() {
         </div>
       </div>
       <div className="right">
-        <div className="item">
-          <span>{projectName}</span>
+        <div className="item" title={project?.root ?? ""}>
+          <span>
+            {projectName}
+            {project ? ` · ${projectKindLabel(project.metadata.kind)}` : ""}
+          </span>
         </div>
+        {activeEditor && (
+          <div className="item">
+            <span>{activeEditor.language}</span>
+          </div>
+        )}
         <div className="item">
           <Cpu size={12} />
           <span>UTF-8</span>

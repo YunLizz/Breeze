@@ -22,7 +22,7 @@
         "fullscreen": false,
         "decorations": true,
         "center": true,
-        "fileDropEnabled": true,
+        "dragDropEnabled": true,
         "transparent": false
       }
     ],

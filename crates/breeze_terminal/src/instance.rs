@@ -37,14 +37,14 @@ impl TerminalInstance {
             })
             .map_err(|e| TerminalError::Pty(e.to_string()))?;
 
-        let (shell_cmd, args) = if let Some(s) = shell {
-            (s.to_string(), vec![])
+        let (shell_cmd, args): (String, Vec<String>) = if let Some(s) = shell {
+            (s.to_string(), Vec::new())
         } else if cfg!(windows) {
-            ("powershell.exe".into(), vec!["-NoLogo".into()])
+            ("powershell.exe".to_string(), vec!["-NoLogo".to_string()])
         } else if cfg!(target_os = "macos") {
-            ("/bin/zsh".into(), vec![])
+            ("/bin/zsh".to_string(), Vec::new())
         } else {
-            ("/bin/bash".into(), vec![])
+            ("/bin/bash".to_string(), Vec::new())
         };
 
         let mut cmd = CommandBuilder::new(shell_cmd);
@@ -106,10 +106,9 @@ impl TerminalInstance {
         // 等待退出
         let inst_clone = inst.clone();
         std::thread::spawn(move || {
-            if let Ok(mut child) = child {
-                if let Ok(status) = child.wait() {
-                    *inst_clone.exit_code.lock().unwrap() = status.success().then_some(0).or(Some(1));
-                }
+            let mut child = child;
+            if let Ok(status) = child.wait() {
+                *inst_clone.exit_code.lock().unwrap() = status.success().then_some(0).or(Some(1));
             }
         });
 

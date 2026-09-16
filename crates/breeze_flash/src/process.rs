@@ -2,6 +2,7 @@
 
 use super::*;
 
+use std::sync::Arc;
 use std::sync::Mutex as StdMutex;
 use uuid::Uuid;
 
